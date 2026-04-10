@@ -1,0 +1,16 @@
+# ── AgroTrack ConfigMap ─────────────────────────────────────────────────────
+# Non-secret environment configuration shared across services
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: agrotrack-config
+  namespace: agrotrack
+data:
+  MOISTURE_THRESHOLD: "30"
+  HIGH_TEMP_THRESHOLD: "40"
+  LOW_TEMP_THRESHOLD: "5"
+  JWT_EXPIRES: "7d"
+  MONGO_URI_USERS: "mongodb://mongo-service:27017/agrotrack-users"
+  MONGO_URI_CROPS: "mongodb://mongo-service:27017/agrotrack-crops"
+  MONGO_URI_SENSORS: "mongodb://mongo-service:27017/agrotrack-sensors"
+  MONGO_URI_NOTIFICATIONS: "mongodb://mongo-service:27017/agrotrack-notifications"

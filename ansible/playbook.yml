@@ -1,0 +1,57 @@
+# ══════════════════════════════════════════════════════════════════════════════
+# AgroTrack Ansible Master Playbook
+# Installs Docker, k3s (lightweight Kubernetes), and configures the server
+# ══════════════════════════════════════════════════════════════════════════════
+#
+# Usage:
+#   ansible-playbook -i inventory.ini playbook.yml
+#   ansible-playbook -i inventory.ini playbook.yml --tags docker     # Only Docker
+#   ansible-playbook -i inventory.ini playbook.yml --tags k3s        # Only k3s
+
+---
+- name: Configure AgroTrack Server
+  hosts: agrotrack_servers
+  become: true      # Run as root
+  gather_facts: true
+
+  vars:
+    # Docker
+    docker_compose_version: "v2.24.5"
+
+    # k3s
+    k3s_version: "v1.28.5+k3s1"
+
+    # AgroTrack
+    agrotrack_user: "ubuntu"
+    kubectl_config_dir: "/home/{{ agrotrack_user }}/.kube"
+
+  pre_tasks:
+    - name: Update apt cache
+      apt:
+        update_cache: true
+        cache_valid_time: 3600
+      tags: [always]
+
+    - name: Install prerequisite packages
+      apt:
+        name:
+          - curl
+          - wget
+          - git
+          - python3
+          - python3-pip
+          - apt-transport-https
+          - ca-certificates
+          - gnupg
+          - lsb-release
+          - unzip
+        state: present
+      tags: [always]
+
+  roles:
+    - role: docker
+      tags: [docker]
+    - role: k3s
+      tags: [k3s]
+    - role: kubectl_config
+      tags: [k3s, kubectl]

@@ -1,0 +1,69 @@
+# ── Crop Service Deployment ─────────────────────────────────────────────────
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: crop-service
+  namespace: agrotrack
+  labels:
+    app: crop-service
+    version: v1
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: crop-service
+  template:
+    metadata:
+      labels:
+        app: crop-service
+        version: v1
+    spec:
+      containers:
+        - name: crop-service
+          image: DOCKERHUB_USERNAME/agrotrack-crop-service:latest
+          ports:
+            - containerPort: 3002
+          env:
+            - name: PORT
+              value: "3002"
+            - name: MONGO_URI
+              valueFrom:
+                configMapKeyRef:
+                  name: agrotrack-config
+                  key: MONGO_URI_CROPS
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 3002
+            initialDelaySeconds: 30
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3002
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "256Mi"
+              cpu: "300m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: crop-service
+  namespace: agrotrack
+spec:
+  selector:
+    app: crop-service
+  ports:
+    - port: 3002
+      targetPort: 3002
+      nodePort: 30002
+  type: NodePort

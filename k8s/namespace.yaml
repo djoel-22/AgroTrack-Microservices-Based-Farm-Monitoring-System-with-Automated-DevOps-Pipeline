@@ -1,0 +1,8 @@
+# ── AgroTrack Kubernetes Namespace ─────────────────────────────────────────
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: agrotrack
+  labels:
+    app: agrotrack
+    env: production

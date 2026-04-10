@@ -1,0 +1,163 @@
+# AgroTrack - Docker Compose Configuration
+# Runs all microservices + MongoDB locally for development
+#
+# Usage:
+#   docker-compose up --build        # First run
+#   docker-compose up -d             # Subsequent runs (detached)
+#   docker-compose down              # Stop all services
+#   docker-compose logs -f <service> # View logs
+
+version: '3.8'
+
+services:
+  # ── MongoDB ─────────────────────────────────────────────────────────────────
+  mongo:
+    image: mongo:6.0
+    container_name: agrotrack-mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - agrotrack-network
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+  # ── User Service ─────────────────────────────────────────────────────────────
+  user-service:
+    build:
+      context: ../services/user-service
+      dockerfile: Dockerfile
+    container_name: agrotrack-user-service
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    environment:
+      - PORT=3001
+      - MONGO_URI=mongodb://mongo:27017/agrotrack-users
+      - JWT_SECRET=${JWT_SECRET:-agrotrack-dev-secret-change-in-prod}
+      - JWT_EXPIRES=7d
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - agrotrack-network
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:3001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  # ── Crop Service ─────────────────────────────────────────────────────────────
+  crop-service:
+    build:
+      context: ../services/crop-service
+      dockerfile: Dockerfile
+    container_name: agrotrack-crop-service
+    restart: unless-stopped
+    ports:
+      - "3002:3002"
+    environment:
+      - PORT=3002
+      - MONGO_URI=mongodb://mongo:27017/agrotrack-crops
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - agrotrack-network
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:3002/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  # ── Sensor Service ───────────────────────────────────────────────────────────
+  sensor-service:
+    build:
+      context: ../services/sensor-service
+      dockerfile: Dockerfile
+    container_name: agrotrack-sensor-service
+    restart: unless-stopped
+    ports:
+      - "3003:3003"
+    environment:
+      - PORT=3003
+      - MONGO_URI=mongodb://mongo:27017/agrotrack-sensors
+      - MOISTURE_THRESHOLD=30
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - agrotrack-network
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:3003/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  # ── Notification Service ─────────────────────────────────────────────────────
+  notification-service:
+    build:
+      context: ../services/notification-service
+      dockerfile: Dockerfile
+    container_name: agrotrack-notification-service
+    restart: unless-stopped
+    ports:
+      - "3004:3004"
+    environment:
+      - PORT=3004
+      - MONGO_URI=mongodb://mongo:27017/agrotrack-notifications
+      - MOISTURE_THRESHOLD=30
+      - HIGH_TEMP_THRESHOLD=40
+      - LOW_TEMP_THRESHOLD=5
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - agrotrack-network
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:3004/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  # ── Frontend ─────────────────────────────────────────────────────────────────
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+    container_name: agrotrack-frontend
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    environment:
+      - REACT_APP_USER_SERVICE_URL=http://localhost:3001
+      - REACT_APP_CROP_SERVICE_URL=http://localhost:3002
+      - REACT_APP_SENSOR_SERVICE_URL=http://localhost:3003
+      - REACT_APP_NOTIFICATION_SERVICE_URL=http://localhost:3004
+    depends_on:
+      - user-service
+      - crop-service
+      - sensor-service
+      - notification-service
+    networks:
+      - agrotrack-network
+
+# ── Volumes ───────────────────────────────────────────────────────────────────
+volumes:
+  mongo_data:
+    driver: local
+
+# ── Networks ──────────────────────────────────────────────────────────────────
+networks:
+  agrotrack-network:
+    driver: bridge

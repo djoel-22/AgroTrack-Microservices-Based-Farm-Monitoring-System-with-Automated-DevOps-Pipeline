@@ -1,0 +1,82 @@
+---
+# ── k3s Role: Install k3s (Lightweight Kubernetes) ──────────────────────────
+
+# 1. Check if k3s is already installed
+- name: Check if k3s is already installed
+  stat:
+    path: /usr/local/bin/k3s
+  register: k3s_binary
+
+# 2. Install k3s (idempotent – only if not present or different version)
+- name: Download and install k3s
+  shell: |
+    curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION="{{ k3s_version }}" sh -
+  when: not k3s_binary.stat.exists
+  args:
+    creates: /usr/local/bin/k3s
+
+# 3. Update k3s if different version is requested
+- name: Update k3s if version mismatch
+  shell: |
+    curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION="{{ k3s_version }}" sh -
+  when:
+    - k3s_binary.stat.exists
+    - k3s_update | default(false)
+
+# 4. Ensure k3s service is running
+- name: Ensure k3s service is started and enabled
+  systemd:
+    name: k3s
+    state: started
+    enabled: true
+
+# 5. Wait for k3s to be ready (node Ready check)
+- name: Wait for k3s node to be Ready
+  command: k3s kubectl get nodes
+  register: k3s_nodes
+  until: "'Ready' in k3s_nodes.stdout"
+  retries: 15
+  delay: 10
+  changed_when: false
+
+# 6. Copy kubeconfig for the ubuntu user
+- name: Create .kube directory for user
+  file:
+    path: "{{ kubectl_config_dir }}"
+    state: directory
+    owner: "{{ agrotrack_user }}"
+    group: "{{ agrotrack_user }}"
+    mode: '0700'
+
+- name: Copy k3s kubeconfig to user home
+  copy:
+    src: /etc/rancher/k3s/k3s.yaml
+    dest: "{{ kubectl_config_dir }}/config"
+    owner: "{{ agrotrack_user }}"
+    group: "{{ agrotrack_user }}"
+    mode: '0600'
+    remote_src: true
+
+# 7. Fix server address in kubeconfig (replace 127.0.0.1 with actual IP)
+- name: Update kubeconfig server address
+  replace:
+    path: "{{ kubectl_config_dir }}/config"
+    regexp: 'https://127.0.0.1:6443'
+    replace: "https://{{ ansible_host }}:6443"
+
+# 8. Set KUBECONFIG env var globally
+- name: Set KUBECONFIG environment variable
+  lineinfile:
+    path: /home/{{ agrotrack_user }}/.bashrc
+    line: 'export KUBECONFIG=$HOME/.kube/config'
+    state: present
+
+# 9. Verify k3s installation
+- name: Verify k3s version
+  command: k3s --version
+  register: k3s_version_output
+  changed_when: false
+
+- name: Print k3s version
+  debug:
+    msg: "k3s installed: {{ k3s_version_output.stdout }}"

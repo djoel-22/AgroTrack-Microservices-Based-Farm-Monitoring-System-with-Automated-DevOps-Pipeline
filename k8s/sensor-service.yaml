@@ -1,0 +1,74 @@
+# ── Sensor Service Deployment ───────────────────────────────────────────────
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sensor-service
+  namespace: agrotrack
+  labels:
+    app: sensor-service
+    version: v1
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: sensor-service
+  template:
+    metadata:
+      labels:
+        app: sensor-service
+        version: v1
+    spec:
+      containers:
+        - name: sensor-service
+          image: DOCKERHUB_USERNAME/agrotrack-sensor-service:latest
+          ports:
+            - containerPort: 3003
+          env:
+            - name: PORT
+              value: "3003"
+            - name: MONGO_URI
+              valueFrom:
+                configMapKeyRef:
+                  name: agrotrack-config
+                  key: MONGO_URI_SENSORS
+            - name: MOISTURE_THRESHOLD
+              valueFrom:
+                configMapKeyRef:
+                  name: agrotrack-config
+                  key: MOISTURE_THRESHOLD
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 3003
+            initialDelaySeconds: 30
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3003
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "256Mi"
+              cpu: "300m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sensor-service
+  namespace: agrotrack
+spec:
+  selector:
+    app: sensor-service
+  ports:
+    - port: 3003
+      targetPort: 3003
+      nodePort: 30003
+  type: NodePort
