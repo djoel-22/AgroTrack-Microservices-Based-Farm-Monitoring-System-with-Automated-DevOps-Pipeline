@@ -1,0 +1,69 @@
+---
+# ── Minikube Role: Install Minikube + kubectl ────────────────────────────────
+# Gives you a local single-node Kubernetes cluster for demos and college labs
+
+# 1. Install kubectl
+- name: Check if kubectl is installed
+  command: kubectl version --client
+  register: kubectl_check
+  ignore_errors: true
+  changed_when: false
+
+- name: Download kubectl binary
+  get_url:
+    url: "https://dl.k8s.io/release/{{ kubectl_version }}/bin/linux/amd64/kubectl"
+    dest: /usr/local/bin/kubectl
+    mode: '0755'
+  when: kubectl_check.rc != 0
+
+- name: Verify kubectl
+  command: kubectl version --client
+  register: kubectl_out
+  changed_when: false
+
+- name: Print kubectl version
+  debug:
+    msg: "✅ kubectl installed"
+
+# 2. Install Minikube
+- name: Check if minikube is installed
+  command: minikube version
+  register: minikube_check
+  ignore_errors: true
+  changed_when: false
+
+- name: Download Minikube binary
+  get_url:
+    url: https://storage.googleapis.com/minikube/releases/latest/minikube-linux-amd64
+    dest: /usr/local/bin/minikube
+    mode: '0755'
+  when: minikube_check.rc != 0
+
+- name: Verify Minikube installation
+  command: minikube version
+  register: minikube_out
+  changed_when: false
+
+- name: Print Minikube version
+  debug:
+    msg: "✅ {{ minikube_out.stdout_lines[0] }}"
+
+# 3. Start Minikube (as non-root user — Minikube requires this)
+- name: Start Minikube cluster
+  become: false       # Drop root — minikube must run as regular user
+  command: minikube start --driver=docker --memory=3072 --cpus=2
+  args:
+    creates: "/home/{{ target_user }}/.minikube/machines/minikube"
+  register: minikube_start
+  ignore_errors: true  # Already running is OK
+
+- name: Check Minikube status
+  become: false
+  command: minikube status
+  register: minikube_status
+  changed_when: false
+  ignore_errors: true
+
+- name: Print Minikube status
+  debug:
+    msg: "{{ minikube_status.stdout_lines }}"

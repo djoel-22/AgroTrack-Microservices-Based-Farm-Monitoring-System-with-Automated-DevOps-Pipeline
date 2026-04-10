@@ -1,37 +1,36 @@
-# ── Terraform Outputs ───────────────────────────────────────────────────────
+# ── Terraform Outputs ────────────────────────────────────────────────────────
 
-output "server_public_ip" {
-  description = "Public IP address of the AgroTrack server (Elastic IP)"
-  value       = aws_eip.agrotrack_eip.public_ip
+output "namespace" {
+  description = "Kubernetes namespace where AgroTrack is deployed"
+  value       = kubernetes_namespace.agrotrack.metadata[0].name
 }
 
-output "server_private_ip" {
-  description = "Private IP address of the AgroTrack server"
-  value       = aws_instance.agrotrack_server.private_ip
+output "configmap_name" {
+  description = "Name of the ConfigMap created"
+  value       = kubernetes_config_map.agrotrack_config.metadata[0].name
 }
 
-output "instance_id" {
-  description = "EC2 Instance ID"
-  value       = aws_instance.agrotrack_server.id
+output "secret_name" {
+  description = "Name of the Secret created"
+  value       = kubernetes_secret.agrotrack_secrets.metadata[0].name
 }
 
-output "ssh_command" {
-  description = "SSH command to connect to the server"
-  value       = "ssh -i ~/.ssh/${var.key_pair_name}.pem ubuntu@${aws_eip.agrotrack_eip.public_ip}"
-}
+output "next_steps" {
+  description = "Commands to deploy the app after terraform apply"
+  value       = <<-EOT
+    ─────────────────────────────────────────────────────
+    Terraform provisioned the namespace and config!
+    Now deploy the app with kubectl:
 
-output "agrotrack_frontend_url" {
-  description = "URL to access the AgroTrack frontend"
-  value       = "http://${aws_eip.agrotrack_eip.public_ip}:30000"
-}
+      kubectl apply -f ../k8s/mongo.yaml
+      kubectl apply -f ../k8s/user-service.yaml
+      kubectl apply -f ../k8s/crop-service.yaml
+      kubectl apply -f ../k8s/sensor-service.yaml
+      kubectl apply -f ../k8s/notification-service.yaml
+      kubectl apply -f ../k8s/frontend.yaml
 
-output "service_urls" {
-  description = "URLs for all AgroTrack microservices"
-  value = {
-    frontend             = "http://${aws_eip.agrotrack_eip.public_ip}:30000"
-    user_service         = "http://${aws_eip.agrotrack_eip.public_ip}:30001"
-    crop_service         = "http://${aws_eip.agrotrack_eip.public_ip}:30002"
-    sensor_service       = "http://${aws_eip.agrotrack_eip.public_ip}:30003"
-    notification_service = "http://${aws_eip.agrotrack_eip.public_ip}:30004"
-  }
+    Then access the frontend:
+      minikube service frontend -n agrotrack --url
+    ─────────────────────────────────────────────────────
+  EOT
 }

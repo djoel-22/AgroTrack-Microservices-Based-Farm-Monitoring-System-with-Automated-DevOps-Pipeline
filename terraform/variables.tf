@@ -1,50 +1,44 @@
-# ── Terraform Variables ─────────────────────────────────────────────────────
+# ── Terraform Variables (Kubernetes provider — no AWS) ────────────────────────
 
-variable "aws_region" {
-  description = "AWS region to deploy resources"
-  type        = string
-  default     = "ap-south-1"  # Mumbai – change to your preferred region
-}
-
-variable "project_name" {
-  description = "Project name used for resource naming and tagging"
+variable "namespace" {
+  description = "Kubernetes namespace for AgroTrack"
   type        = string
   default     = "agrotrack"
 }
 
 variable "environment" {
-  description = "Deployment environment (dev, staging, production)"
+  description = "Deployment environment label"
   type        = string
-  default     = "production"
+  default     = "dev"
 }
 
-variable "instance_type" {
-  description = "EC2 instance type (t2.medium recommended for k3s + all services)"
+variable "kube_context" {
+  description = "kubectl context to use (run 'kubectl config get-contexts' to list)"
   type        = string
-  default     = "t2.medium"
+  default     = "minikube"   # Change to 'k3s-default' if using k3s
 }
 
-variable "key_pair_name" {
-  description = "Name of the existing EC2 key pair for SSH access"
-  type        = string
-  # No default – must be provided at runtime
-  # terraform apply -var="key_pair_name=my-key"
+variable "moisture_threshold" {
+  description = "Soil moisture % below which an alert is triggered"
+  type        = number
+  default     = 30
 }
 
-variable "vpc_id" {
-  description = "VPC ID to deploy in (leave empty to use default VPC)"
-  type        = string
-  default     = ""
+variable "high_temp_threshold" {
+  description = "Temperature °C above which a high-temp alert fires"
+  type        = number
+  default     = 40
 }
 
-variable "subnet_id" {
-  description = "Subnet ID for the EC2 instance"
-  type        = string
-  default     = ""
+variable "low_temp_threshold" {
+  description = "Temperature °C below which a frost-risk alert fires"
+  type        = number
+  default     = 5
 }
 
-variable "allowed_cidr_blocks" {
-  description = "CIDR blocks allowed SSH and API access"
-  type        = list(string)
-  default     = ["0.0.0.0/0"]  # Restrict this in production!
+variable "jwt_secret" {
+  description = "JWT signing secret — NEVER hardcode this in real projects"
+  type        = string
+  default     = "agrotrack-college-secret-key"
+  sensitive   = true   # Masked in terraform plan output
 }

@@ -1,29 +1,28 @@
 # ══════════════════════════════════════════════════════════════════════════════
-# AgroTrack Ansible Master Playbook
-# Installs Docker, k3s (lightweight Kubernetes), and configures the server
-# ══════════════════════════════════════════════════════════════════════════════
+# AgroTrack – Ansible Master Playbook (College Project)
 #
-# Usage:
+# Purpose: Configuration Management — installs all required tools on the
+#          local machine (or any Ubuntu/Debian machine).
+#
+# Installs:
+#   - Docker Engine (containerization)
+#   - Minikube (local Kubernetes cluster)
+#   - kubectl (Kubernetes CLI)
+#
+# Usage (run from the ansible/ directory):
 #   ansible-playbook -i inventory.ini playbook.yml
-#   ansible-playbook -i inventory.ini playbook.yml --tags docker     # Only Docker
-#   ansible-playbook -i inventory.ini playbook.yml --tags k3s        # Only k3s
+#   ansible-playbook -i inventory.ini playbook.yml --tags docker
+#   ansible-playbook -i inventory.ini playbook.yml --tags minikube
+# ══════════════════════════════════════════════════════════════════════════════
 
 ---
-- name: Configure AgroTrack Server
-  hosts: agrotrack_servers
-  become: true      # Run as root
+- name: Configure AgroTrack Development Environment
+  hosts: local
+  become: true        # Run as root/sudo
   gather_facts: true
 
   vars:
-    # Docker
-    docker_compose_version: "v2.24.5"
-
-    # k3s
-    k3s_version: "v1.28.5+k3s1"
-
-    # AgroTrack
-    agrotrack_user: "ubuntu"
-    kubectl_config_dir: "/home/{{ agrotrack_user }}/.kube"
+    target_user: "{{ ansible_env.SUDO_USER | default(ansible_user_id) }}"
 
   pre_tasks:
     - name: Update apt cache
@@ -32,26 +31,20 @@
         cache_valid_time: 3600
       tags: [always]
 
-    - name: Install prerequisite packages
+    - name: Install common dependencies
       apt:
         name:
           - curl
           - wget
           - git
-          - python3
-          - python3-pip
-          - apt-transport-https
           - ca-certificates
           - gnupg
-          - lsb-release
-          - unzip
+          - apt-transport-https
         state: present
       tags: [always]
 
   roles:
     - role: docker
       tags: [docker]
-    - role: k3s
-      tags: [k3s]
-    - role: kubectl_config
-      tags: [k3s, kubectl]
+    - role: minikube
+      tags: [minikube]
